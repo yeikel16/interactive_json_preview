@@ -15,13 +15,13 @@ dependencies:
   interactive_json_preview:
     path: ../
 
-  cupertino_icons: ^1.0.6
+  cupertino_icons: ^2.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  flutter_lints: ^3.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
   # The following line ensures that the Material Icons font is
