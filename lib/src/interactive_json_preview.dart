@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// {@template special_character_format}
 /// Defines how non-printable/control characters are represented when
@@ -36,7 +37,7 @@ class InteractiveJsonPreview extends StatefulWidget {
     this.keyColor,
     this.commaColor,
     this.colonColor = Colors.deepPurple,
-    this.highlightSpecialCharacters = true,
+    this.highlightSpecialCharacters = false,
     this.specialCharacterColor = Colors.red,
     this.specialCharacterFormat = SpecialCharacterFormat.hexadecimal,
   });
@@ -104,7 +105,7 @@ class InteractiveJsonPreview extends StatefulWidget {
   InteractiveJsonPreviewState createState() => InteractiveJsonPreviewState();
 }
 
-// ignore: public_member_api_docs
+/// Tracks expanded containers in the preview.
 class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
   final Map<String, bool> _expandedState = {};
 
@@ -112,12 +113,12 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final childrens = _buildChildren(widget.data);
+    final rows = _buildChildren(widget.data);
 
     return Padding(
       padding: const EdgeInsets.all(8),
       child: ListView.builder(
-        itemCount: childrens.length,
+        itemCount: rows.length,
         itemBuilder: (context, index) {
           return Row(
             children: [
@@ -132,7 +133,7 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
                 ),
               ),
               Expanded(
-                child: childrens[index],
+                child: rows[index],
               ),
             ],
           );
@@ -159,16 +160,16 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
       );
     }
 
-    for (final entrie in jsonData.entries.indexed) {
-      final (String key, dynamic value) = (entrie.$2.key, entrie.$2.value);
-      final index = entrie.$1;
-      final nodeKey = parentKey.isEmpty ? key : '$parentKey.$key.$index';
+    for (final entry in jsonData.entries) {
+      final (String key, dynamic value) = (entry.key, entry.value);
+
+      final nodeKey = '$parentKey.m${key.length}:$key';
       final isExpanded = _expandedState[nodeKey] ?? true;
 
       final isMap = value is Map;
       final isList = value is List;
 
-      final valueLegth = _getLegthofValue(value);
+      final valueLength = _getLengthOfValue(value);
 
       final leftPadding = depth * widget.indentLength.toDouble();
       jsonView.add(
@@ -176,6 +177,7 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
           padding: EdgeInsets.only(left: max(leftPadding, 6)),
           child: GestureDetector(
             onTap: () {
+              if (!isMap && !isList) return;
               setState(() {
                 _expandedState[nodeKey] = !isExpanded;
               });
@@ -189,7 +191,8 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
                     color: Colors.grey,
                   ),
                 Expanded(
-                  child: SelectableText.rich(
+                  child: _selectable(
+                    value,
                     TextSpan(
                       text: '"$key": ',
                       style: bodySmall?.copyWith(
@@ -221,7 +224,7 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
                             ),
                           ),
                           TextSpan(
-                            text: ' // $valueLegth items',
+                            text: ' // $valueLength items',
                             style: TextStyle(
                               color: Colors.grey[400],
                               fontSize: 12,
@@ -242,7 +245,6 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
                           ),
                       ],
                     ),
-                    maxLines: 1,
                   ),
                 ),
               ],
@@ -333,14 +335,14 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
     }
 
     for (final (index, value) in jsonData.indexed) {
-      final stateKey = '$parentKey.$index';
+      final stateKey = '$parentKey.l$index';
 
       final isExpanded = _expandedState[stateKey] ?? true;
 
       final isMap = value is Map;
       final isList = value is List;
 
-      final valueLegth = _getLegthofValue(value);
+      final valueLength = _getLengthOfValue(value);
 
       jsonObjectView.add(
         Padding(
@@ -348,6 +350,7 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
               EdgeInsets.only(left: depth * widget.indentLength.toDouble()),
           child: GestureDetector(
             onTap: () {
+              if (!isMap && !isList) return;
               setState(() {
                 _expandedState[stateKey] = !isExpanded;
               });
@@ -371,7 +374,7 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
                       ),
                       children: [
                         TextSpan(
-                          text: ' // $valueLegth items',
+                          text: ' // $valueLength items',
                           style:
                               TextStyle(color: Colors.grey[400], fontSize: 12),
                         ),
@@ -380,7 +383,8 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
                   ),
                 if (!isList && !isMap)
                   Expanded(
-                    child: SelectableText.rich(
+                    child: _selectable(
+                      value,
                       TextSpan(
                         children: [
                           ..._buildValueSpans(value),
@@ -392,14 +396,15 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
                           ),
                         ],
                       ),
-                      maxLines: 1,
                     ),
                   )
                 else if (isExpanded)
                   SelectableText(
-                    ' {',
+                    isMap ? ' {' : ' [',
                     style: bodySmall?.copyWith(
-                      color: widget.curlyBracketColor,
+                      color: isMap
+                          ? widget.curlyBracketColor
+                          : widget.squareBracketColor,
                     ),
                   ),
               ],
@@ -432,39 +437,21 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
               ),
             );
         } else if (isList) {
-          for (var i = 0; i < value.length; i++) {
-            final item = value[i];
-            if (item is Map) {
-              jsonObjectView.addAll(
-                _buildJsonMapView(
-                  item.map((k, v) => MapEntry(k.toString(), v)),
-                  '$stateKey.$i',
-                  depth + 1,
+          jsonObjectView
+            ..addAll(_buildJsonObjectListView(value, stateKey, depth + 1))
+            ..add(
+              Padding(
+                padding: EdgeInsets.only(
+                  left: depth * widget.indentLength.toDouble(),
                 ),
-              );
-            } else {
-              jsonObjectView.addAll(
-                _buildJsonObjectListView(
-                  item is Iterable ? item as List : [item],
-                  '$stateKey.$i',
-                  depth + 1,
-                ),
-              );
-            }
-          }
-          jsonObjectView.add(
-            Padding(
-              padding: EdgeInsets.only(
-                left: depth * widget.indentLength.toDouble(),
-              ),
-              child: SelectableText(
-                ' ]',
-                style: bodySmall?.copyWith(
-                  color: widget.squareBracketColor,
+                child: SelectableText(
+                  ' ],',
+                  style: bodySmall?.copyWith(
+                    color: widget.squareBracketColor,
+                  ),
                 ),
               ),
-            ),
-          );
+            );
         }
       }
     }
@@ -482,13 +469,13 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
     return jsonObjectView;
   }
 
-  int _getLegthofValue(dynamic value) {
-    final valueLegth = switch (value) {
+  int _getLengthOfValue(dynamic value) {
+    final valueLength = switch (value) {
       final Map<String, dynamic> map => map.length,
       final List<dynamic> list => list.length,
       _ => 0,
     };
-    return valueLegth;
+    return valueLength;
   }
 
   String _formatValue(dynamic value) {
@@ -540,7 +527,7 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
   /// (e.g. `<0x09>` or `<009>`, depending on
   /// [InteractiveJsonPreview.specialCharacterFormat]), since they would
   /// otherwise be rendered as blank/invisible whitespace.
-  List<InlineSpan> _buildValueSpans(dynamic value) {
+  List<InlineSpan> _buildValueSpans(dynamic value, {bool quoted = true}) {
     final baseStyle = _getValueTextStyle(value);
 
     if (value is! String || !widget.highlightSpecialCharacters) {
@@ -548,7 +535,8 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
     }
 
     final spans = <InlineSpan>[];
-    final buffer = StringBuffer()..write('"');
+    final buffer = StringBuffer();
+    if (quoted) buffer.write('"');
 
     void flushBuffer() {
       if (buffer.isNotEmpty) {
@@ -558,13 +546,14 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
     }
 
     for (final rune in value.runes) {
-      final isPrintable = rune >= 0x20 && rune != 0x7F;
+      final isPrintable = rune >= 0x20 && (rune < 0x7F || rune > 0x9F);
       if (isPrintable) {
         buffer.writeCharCode(rune);
       } else {
         flushBuffer();
         spans.add(
-          TextSpan(
+          _ControlSpan(
+            rune,
             text: _formatSpecialCharacter(rune),
             style: baseStyle?.copyWith(
               color: widget.specialCharacterColor,
@@ -574,7 +563,7 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
         );
       }
     }
-    buffer.write('"');
+    if (quoted) buffer.write('"');
     flushBuffer();
 
     return spans;
@@ -591,6 +580,15 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
     }
   }
 
+  Widget _selectable(dynamic value, TextSpan span) {
+    if (widget.highlightSpecialCharacters &&
+        value is String &&
+        value.contains(RegExp(r'[\x00-\x1f\x7f-\x9f]'))) {
+      return _HighlightedLine(span);
+    }
+    return SelectableText.rich(span, maxLines: 1);
+  }
+
   List<Widget> _buildChildren(dynamic data) {
     if (data is String) {
       if ((data.startsWith('[') && data.endsWith(']')) ||
@@ -599,6 +597,14 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
         return _buildChildren(json);
       }
 
+      if (widget.highlightSpecialCharacters) {
+        return [
+          _selectable(
+            data,
+            TextSpan(children: _buildValueSpans(data, quoted: false)),
+          ),
+        ];
+      }
       return [
         Text(
           data,
@@ -612,5 +618,80 @@ class InteractiveJsonPreviewState extends State<InteractiveJsonPreview> {
     }
 
     return [];
+  }
+}
+
+class _ControlSpan extends TextSpan {
+  const _ControlSpan(this.code, {required super.text, super.style});
+  final int code;
+}
+
+class _HighlightedLine extends StatefulWidget {
+  const _HighlightedLine(this.span);
+  final TextSpan span;
+
+  @override
+  State<_HighlightedLine> createState() => _HighlightedLineState();
+}
+
+class _HighlightedLineState extends State<_HighlightedLine> {
+  TextSelection? _selection;
+
+  // Only complete generated markers represent control characters. Literal
+  // lookalikes and fragments of markers keep the selected display text.
+  Future<void> _copy(TextSelection? selection) async {
+    if (selection == null || !selection.isValid || selection.isCollapsed) {
+      return;
+    }
+    final result = StringBuffer();
+    var offset = 0;
+    widget.span.visitChildren((span) {
+      final text = (span as TextSpan).text ?? '';
+      final start = max(0, selection.start - offset);
+      final end = min(text.length, selection.end - offset);
+      if (start < end) {
+        if (span is _ControlSpan && start == 0 && end == text.length) {
+          result.writeCharCode(span.code);
+        } else {
+          result.write(text.substring(start, end));
+        }
+      }
+      offset += text.length;
+      return offset < selection.end;
+    });
+    await Clipboard.setData(ClipboardData(text: result.toString()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Actions(
+      actions: {
+        CopySelectionTextIntent: CallbackAction<CopySelectionTextIntent>(
+          onInvoke: (_) => _copy(_selection),
+        ),
+      },
+      child: SelectableText.rich(
+        widget.span,
+        maxLines: 1,
+        onSelectionChanged: (selection, cause) => _selection = selection,
+        contextMenuBuilder: (context, state) {
+          return AdaptiveTextSelectionToolbar.buttonItems(
+            anchors: state.contextMenuAnchors,
+            buttonItems: [
+              for (final item in state.contextMenuButtonItems)
+                if (item.type == ContextMenuButtonType.copy)
+                  item.copyWith(
+                    onPressed: () async {
+                      state.hideToolbar();
+                      await _copy(state.textEditingValue.selection);
+                    },
+                  )
+                else
+                  item,
+            ],
+          );
+        },
+      ),
+    );
   }
 }

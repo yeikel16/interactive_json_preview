@@ -22,6 +22,32 @@ dart pub add interactive_json_preview
 import 'package:interactive_json_preview/interactive_json_preview.dart';
 ```
 
+## Inspect hidden characters
+
+Highlighting is off by default. Enable it for string values in maps, lists
+and plain text. Keys are unchanged.
+
+```dart
+const InteractiveJsonPreview(
+  data: [
+    ['first\\tsecond', null],
+    {'message': 'one\\ntwo'},
+  ],
+  highlightSpecialCharacters: true,
+  specialCharacterColor: Colors.orange,
+  specialCharacterFormat: SpecialCharacterFormat.hexadecimal,
+)
+```
+
+A tab appears as `<0x09>` or `<009>` with `SpecialCharacterFormat.decimal`.
+The default color is red. The preview highlights C0 and C1 controls and DEL.
+
+When copying a selection within a row via the Flutter selection menu or
+keyboard shortcut, a fully selected marker becomes the original character.
+Selecting only `0x` copies those two characters. A literal `<0x09>` stays
+literal. Selected quotes, keys and commas stay in the copied text.
+This copies decoded text, so a newline is a real line break.
+
 ## Example
 
 ```dart

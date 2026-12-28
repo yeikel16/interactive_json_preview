@@ -30,23 +30,36 @@ class HomePage extends StatelessWidget {
         ),
         body: Column(
           children: [
-            const TabBar(tabs: [
-              Tab(
-                text: 'MAP',
-              ),
-              Tab(
-                text: 'LIST',
-              ),
-              Tab(
-                text: 'STRING',
-              ),
-            ]),
+            const TabBar(
+              tabs: [
+                Tab(
+                  text: 'MAP',
+                ),
+                Tab(
+                  text: 'LIST',
+                ),
+                Tab(
+                  text: 'STRING',
+                ),
+              ],
+            ),
             Expanded(
-                child: TabBarView(children: [
-              InteractiveJsonPreview(data: data),
-              InteractiveJsonPreview(data: [data, data, data]),
-              const InteractiveJsonPreview(data: 'Interactive JSON preview'),
-            ]))
+              child: TabBarView(
+                children: [
+                  InteractiveJsonPreview(data: data),
+                  InteractiveJsonPreview(
+                    data: [
+                      [1, null, "a\tb\n"],
+                      data,
+                    ],
+                    highlightSpecialCharacters: true,
+                  ),
+                  const InteractiveJsonPreview(
+                    data: 'Interactive JSON preview',
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -84,10 +97,10 @@ final data = {
           "name": "GNU General Public License v3.0",
           "spdx_id": "GPL-3.0",
           "url": "https://api.github.com/licenses/gpl-3.0",
-          "node_id": "MDc6TGljZW5zZTk="
-        }
+          "node_id": "MDc6TGljZW5zZTk=",
+        },
       }
-    ]
+    ],
   },
   "secodt_test": {
     'out': [
@@ -97,5 +110,5 @@ final data = {
       ['2', 22],
       ['1', 33],
     ],
-  }
+  },
 };
